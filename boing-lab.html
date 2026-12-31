@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Boing Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#10121b;--panel:#1a1e2b;--ink:#eef1ff;--muted:#9da7c2;--accent:#8ee3cf}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#29304b,var(--bg) 55%);font:14px/1.45 system-ui,sans-serif;color:var(--ink);min-height:100vh;padding:22px}
+main{max-width:1100px;margin:auto}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:25px;margin:0;letter-spacing:-.04em}.sub{color:var(--muted);margin-top:3px}.tag{border:1px solid #414963;border-radius:99px;padding:5px 10px;color:var(--accent);font-size:11px;letter-spacing:.12em}
+.layout{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(260px,.8fr);gap:16px}
+.panel{background:linear-gradient(145deg,#202638,#171b27);border:1px solid #30394f;border-radius:16px;padding:14px;box-shadow:0 16px 45px #0004}
+.stage{position:relative;background:#090b12;border-radius:11px;overflow:hidden;min-height:250px;display:grid;place-items:center}
+canvas{display:block;width:100%;height:auto;max-height:70vh;touch-action:manipulation;cursor:pointer}
+.overlay{position:absolute;left:12px;top:10px;color:#c9d2ed;background:#090b12aa;padding:5px 8px;border-radius:7px;font-size:11px;pointer-events:none}
+.controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+button,.file{border:1px solid #46516b;background:#29334a;color:var(--ink);border-radius:9px;padding:9px 12px;font:inherit;cursor:pointer}
+button:hover,.file:hover{border-color:var(--accent)}button.primary{background:#24594f;border-color:#397f70}.file input{display:none}
+select{background:#29334a;color:var(--ink);border:1px solid #46516b;border-radius:8px;padding:8px}
+.hint{color:var(--muted);font-size:12px;margin:10px 2px 0}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.metric{background:#121724;border:1px solid #2d374d;border-radius:11px;padding:11px;min-width:0}
+.metric small{display:block;color:var(--muted);font-size:10px;letter-spacing:.1em;text-transform:uppercase}
+.metric strong{display:block;font-size:22px;margin-top:2px;font-variant-numeric:tabular-nums}
+.metric em{font-size:11px;color:#9eaccb;font-style:normal}
+.mood{margin-top:10px;padding:12px;border-radius:10px;background:#253a3b;color:#aef1dc;display:flex;justify-content:space-between;align-items:center}
+.section{color:#aeb9d5;font-size:11px;letter-spacing:.12em;text-transform:uppercase;margin:16px 0 9px}
+input[type=range]{width:100%;accent-color:var(--accent)}.rowline{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:9px 0 3px}
+@media(max-width:760px){body{padding:12px}.layout{grid-template-columns:1fr}.stage{min-height:190px}}
+</style>
+</head>
+<body>
+<main>
+ <header class="head"><div><h1>Boing Lab</h1><div class="sub">A tiny spring-and-mesh motion playground</div></div><div class="tag">WEBGL · 200 × 112 MESH</div></header>
+ <div class="layout">
+  <section class="panel">
+   <div class="stage"><canvas id="view" width="1000" height="560" aria-label="Animated image mesh"></canvas><div class="overlay" id="modeLabel">LIVE SIMULATION · TAP IMAGE</div></div>
+   <div class="controls">
+    <label class="file">Load front photo<input id="photo" type="file" accept="image/*"></label>
+    <button class="primary" id="tap">Boing!</button>
+    <button id="pause">Pause</button>
+    <button id="reset">Reset</button>
+    <label style="color:#aeb9d5">Outfit <select id="theme"><option value="0">Midnight</option><option value="1">Coral</option><option value="2">Mint</option></select></label>
+   </div>
+   <p class="hint">Load a front-facing, clothed portrait. Tap the image or Boing! to add a pulse. The default preview is a neutral illustrated mannequin.</p>
+  </section>
+  <aside class="panel">
+   <div class="section">Live readout</div>
+   <div class="metrics">
+    <div class="metric"><small>Boinks</small><strong id="boinks">0</strong><em>tap impulses</em></div>
+    <div class="metric"><small>Jiggles</small><strong id="jiggles">0</strong><em>spring cycles</em></div>
+    <div class="metric"><small>Heart</small><strong id="heart">68</strong><em>bpm</em></div>
+    <div class="metric"><small>Breath</small><strong id="breath">12</strong><em>breaths/min</em></div>
+    <div class="metric"><small>Bounce</small><strong id="hz">0.00</strong><em>Hz</em></div>
+    <div class="metric"><small>Peak stretch</small><strong id="stretch">0.0%</strong><em>max extension</em></div>
+    <div class="metric"><small>Left / right</small><strong id="split">50 / 50</strong><em>motion share</em></div>
+    <div class="metric"><small>Best combo</small><strong id="combo">0</strong><em>rapid taps</em></div>
+   </div>
+   <div class="mood"><span>MOOD</span><strong id="mood">Chill</strong></div>
+   <div class="section">Simulation tuning</div>
+   <div class="rowline"><span>Motion gain</span><span id="gainText">1.00×</span></div><input id="gain" type="range" min=".4" max="2" step=".05" value="1">
+   <div class="rowline"><span>Breathing strength</span><span id="breathText">1.00×</span></div><input id="breathGain" type="range" min="0" max="2" step=".05" value="1">
+   <p class="hint">Two damped spring regions are coupled across the torso. The mesh stays anchored at the top and eases into motion toward the lower edge.</p>
+  </aside>
+ </div>
+</main>
+<script>
+(()=>{
+'use strict';
+const canvas=document.querySelector('#view'), gl=canvas.getContext('webgl',{alpha:false,antialias:true});
+if(!gl){document.querySelector('#modeLabel').textContent='WebGL unavailable';return;}
+const W=200,H=112,N=(W+1)*(H+1),dt=0.002;
+const vs=`attribute vec2 a_pos; attribute vec2 a_uv; varying vec2 v_uv; void main(){v_uv=a_uv;gl_Position=vec4(a_pos,0.,1.);}`;
+const fs=`precision mediump float; varying vec2 v_uv; uniform sampler2D u_tex; uniform int u_theme; uniform float u_has;
+void main(){vec4 c=texture2D(u_tex,v_uv); if(u_has<0.5){vec2 p=v_uv; float x=(p.x-.5)*2.; float y=(p.y-.5)*2.; float head=smoothstep(.28,.26,length(vec2(x,y+.31))); float body=smoothstep(.44,.42,length(vec2(x*1.05,y-.22))); vec3 skin=vec3(.78,.69,.61); vec3 cloth=u_theme==0?vec3(.10,.17,.29):(u_theme==1?vec3(.53,.17,.20):vec3(.12,.39,.32)); c=vec4(mix(vec3(.06,.08,.12),skin,head)+cloth*body,1.); c.rgb=mix(c.rgb,cloth,body*.9); }
+vec3 outfit=u_theme==0?vec3(.14,.23,.40):(u_theme==1?vec3(.72,.22,.25):vec3(.18,.62,.48));
+float mask=smoothstep(.34,.50,v_uv.y)* (1.0-smoothstep(.84,.94,v_uv.y)); mask*=1.0-smoothstep(.68,.82,abs(v_uv.x-.5));
+if(u_has>.5)c.rgb=mix(c.rgb,c.rgb*outfit*2.2,mask*.68); gl_FragColor=vec4(c.rgb,1.);}`;
+function shader(type,src){let s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+let prog=gl.createProgram();gl.attachShader(prog,shader(gl.VERTEX_SHADER,vs));gl.attachShader(prog,shader(gl.FRAGMENT_SHADER,fs));gl.linkProgram(prog);gl.useProgram(prog);
+const posLoc=gl.getAttribLocation(prog,'a_pos'),uvLoc=gl.getAttribLocation(prog,'a_uv');
+const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([75,91,120,255]));gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+let hasPhoto=0, textureImage=null;
+function upload(img){textureImage=img;gl.bindTexture(gl.TEXTURE_2D,tex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);hasPhoto=1;}
+const verts=new Float32Array(N*4), base=new Float32Array(N*4), inds=new Uint16Array(W*H*6);let k=0;
+for(let y=0;y<=H;y++)for(let x=0;x<=W;x++){let i=y*(W+1)+x,u=x/W,v=y/H;let px=u*2-1,py=1-v*2;let o=i*4;base[o]=px;base[o+1]=py;base[o+2]=u;base[o+3]=v;verts.set(base.subarray(o,o+4),o);}
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){let a=y*(W+1)+x,b=a+1,c=a+W+1,d=c+1;inds.set([a,c,b,b,c,d],k);k+=6;}
+let vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,verts,gl.DYNAMIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,inds,gl.STATIC_DRAW);
+gl.enableVertexAttribArray(posLoc);gl.vertexAttribPointer(posLoc,2,gl.FLOAT,false,16,0);gl.enableVertexAttribArray(uvLoc);gl.vertexAttribPointer(uvLoc,2,gl.FLOAT,false,16,8);
+const locTheme=gl.getUniformLocation(prog,'u_theme'),locHas=gl.getUniformLocation(prog,'u_has');
+let theme=0,paused=false,simTime=0,last=performance.now(),acc=0,boinks=0,jiggles=0,combo=0,best=0,lastTap=-99,peak=0,cycles=0,lastVel=0;
+const regions=[{x:.405,y:.56,size:.115,m:1.0,xp:0,v:0,prev:0,energy:0},{x:.595,y:.56,size:.115,m:1.0,xp:0,v:0,prev:0,energy:0}];
+let excitement=0,impulse=0,seed=0x4b1d,record=location.search.includes('rec=1');
+function rand(){if(record){seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296;}return Math.random();}
+function tap(){boinks++;if(simTime-lastTap<1.2)combo++;else combo=1;best=Math.max(best,combo);lastTap=simTime;excitement=Math.min(1,excitement+.22);regions.forEach((r,i)=>r.v+=(-1)**i*.0-1.8*(.85+rand()*.3));}
+document.querySelector('#tap').onclick=tap;canvas.addEventListener('pointerdown',tap);
+document.querySelector('#pause').onclick=e=>{paused=!paused;e.target.textContent=paused?'Resume':'Pause';};
+document.querySelector('#reset').onclick=()=>{regions.forEach(r=>{r.xp=0;r.v=0;r.energy=0;});excitement=0;boinks=jiggles=combo=best=0;peak=0;simTime=0;};
+document.querySelector('#theme').onchange=e=>theme=+e.target.value;
+document.querySelector('#gain').oninput=e=>document.querySelector('#gainText').textContent=(+e.target.value).toFixed(2)+'×';
+document.querySelector('#breathGain').oninput=e=>document.querySelector('#breathText').textContent=(+e.target.value).toFixed(2)+'×';
+document.querySelector('#photo').onchange=e=>{let f=e.target.files[0];if(!f)return;let im=new Image();im.onload=()=>upload(im);im.src=URL.createObjectURL(f);};
+const timeline=[{t:.5,kind:'tap'},{t:1.1,kind:'tap'},{t:2.4,kind:'tap'},{t:4.8,kind:'tap'},{t:6.0,kind:'tap'},{t:6.3,kind:'tap'},{t:9.2,kind:'tap'}];let tl=0;
+function falloff(u,v,r){let dx=(u-r.x)/.19,dy=(v-r.y)/.25;let q=Math.sqrt(dx*dx+dy*dy);let f=1-smooth(q);return f*f*(3-2*f);}
+function smooth(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x);}
+function step(){let breathRate=12+excitement*10,breath=Math.sin(simTime*Math.PI*2*breathRate/60)*.012*(+document.querySelector('#breathGain').value);let sway=Math.sin(simTime*.72)*.009;let gesture=0;
+if(record){while(tl<timeline.length&&simTime>=timeline[tl].t){if(timeline[tl].kind==='tap')tap();tl++;}}
+else if(rand()<dt/5.0)gesture=(rand()-.5)*.9;
+const g=+document.querySelector('#gain').value;
+regions.forEach((r,i)=>{let phase=simTime*.72+i*.45;let accel=gesture*Math.sin(phase)*.7+Math.sin(simTime*2.1+i*.3)*.12+breath*8;let kspring=95/Math.pow(r.size,1.3)*.00014;let force=-kspring*r.xp-3.4*r.v+accel*g; r.v+=force*dt;r.xp+=r.v*dt;r.energy+=Math.abs(r.v)*dt;if(Math.abs(r.v)>.08&&Math.abs(lastVel)<.08)jiggles++;r.prev=r.v;});
+let coupling=(regions[1].xp-regions[0].xp)*18*.00014;regions[0].v+=coupling*dt;regions[1].v-=coupling*dt;
+excitement=Math.max(0,excitement-dt*.055);simTime+=dt;
+peak=Math.max(peak,Math.max(...regions.map(r=>Math.abs(r.xp))));lastVel=(regions[0].v+regions[1].v)/2;
+}
+function draw(){for(let y=0;y<=H;y++)for(let x=0;x<=W;x++){let i=y*(W+1)+x,o=i*4,u=x/W,v=y/H;let lift=0;regions.forEach(r=>{let f=falloff(u,v,r);let attach=smooth((v-.29)/.18);lift+=r.xp*f*attach;});let breath=Math.sin(simTime*1.4)*.012*(+document.querySelector('#breathGain').value);let sway=Math.sin(simTime*.72)*.009;verts[o]=base[o]+(u-.5)*(lift*.18+sway);verts[o+1]=base[o+1]+lift*.62+breath*smooth((v-.3)/.4); }
+gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferSubData(gl.ARRAY_BUFFER,0,verts);gl.viewport(0,0,canvas.width,canvas.height);gl.clearColor(.035,.045,.07,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(prog);gl.uniform1i(locTheme,theme);gl.uniform1f(locHas,hasPhoto);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,tex);gl.drawElements(gl.TRIANGLES,inds.length,gl.UNSIGNED_SHORT,0);
+let hr=Math.round(68+excitement*64),br=Math.round(12+excitement*10),hz=(Math.abs(regions[0].v)+Math.abs(regions[1].v))*.12;
+document.querySelector('#boinks').textContent=boinks;document.querySelector('#jiggles').textContent=jiggles;document.querySelector('#heart').textContent=hr;document.querySelector('#breath').textContent=br;document.querySelector('#hz').textContent=hz.toFixed(2);document.querySelector('#stretch').textContent=(peak*100).toFixed(1)+'%';let a=Math.abs(regions[0].v),b=Math.abs(regions[1].v),sum=a+b||1;document.querySelector('#split').textContent=Math.round(a/sum*100)+' / '+Math.round(b/sum*100);document.querySelector('#combo').textContent=best;document.querySelector('#mood').textContent=excitement>.7?'Hyped':excitement>.35?'Playful':excitement>.12?'Curious':'Chill';
+}
+function frame(now){let elapsed=Math.min(.05,(now-last)/1000);last=now;if(!paused){acc+=elapsed;let max=record?1000:40;let n=0;while(acc>=dt&&n++<max){step();acc-=dt;}}draw();requestAnimationFrame(frame);}
+document.querySelector('#modeLabel').textContent=record?'RECORD MODE · SEEDED TIMELINE':'LIVE SIMULATION · TAP IMAGE';
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
